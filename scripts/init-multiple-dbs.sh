@@ -1,0 +1,14 @@
+#!/bin/bash
+set -e
+
+function create_db() {
+  local db=$1
+  psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" <<-EOSQL
+    CREATE DATABASE $db;
+    GRANT ALL PRIVILEGES ON DATABASE $db TO $POSTGRES_USER;
+EOSQL
+}
+
+for db in $(echo $POSTGRES_MULTIPLE_DATABASES | tr ',' ' '); do
+  create_db $db
+done

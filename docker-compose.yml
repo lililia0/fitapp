@@ -1,0 +1,131 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: fitness
+      POSTGRES_PASSWORD: fitness_pass
+      POSTGRES_MULTIPLE_DATABASES: auth_db,user_db,nutrition_db,workout_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init-multiple-dbs.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U fitness -d fitness"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: fitness
+      RABBITMQ_DEFAULT_PASS: fitness_pass
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+  api-gateway:
+    build: ./services/api-gateway
+    ports:
+      - "${API_BIND_HOST:-127.0.0.1}:3000:3000"
+    environment:
+      AUTH_SERVICE_URL: http://auth-service:3001
+      USER_SERVICE_URL: http://user-service:3002
+      NUTRITION_SERVICE_URL: http://nutrition-service:3003
+      WORKOUT_SERVICE_URL: http://workout-service:3004
+      AI_ASSISTANT_URL: http://ai-assistant:3005
+      NOTIFICATION_SERVICE_URL: http://notification-service:3006
+      JWT_SECRET: "${JWT_SECRET:?Set JWT_SECRET in .env}"
+    depends_on:
+      - auth-service
+      - user-service
+      - nutrition-service
+      - workout-service
+      - ai-assistant
+
+  auth-service:
+    build: ./services/auth-service
+    environment:
+      DB_HOST: postgres
+      DB_USER: fitness
+      DB_PASS: fitness_pass
+      DB_NAME: auth_db
+      JWT_SECRET: "${JWT_SECRET:?Set JWT_SECRET in .env}"
+      JWT_REFRESH_SECRET: "${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET in .env}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  user-service:
+    build: ./services/user-service
+    environment:
+      DB_HOST: postgres
+      DB_USER: fitness
+      DB_PASS: fitness_pass
+      DB_NAME: user_db
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  nutrition-service:
+    build: ./services/nutrition-service
+    environment:
+      DB_HOST: postgres
+      DB_USER: fitness
+      DB_PASS: fitness_pass
+      DB_NAME: nutrition_db
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  workout-service:
+    build: ./services/workout-service
+    environment:
+      DB_HOST: postgres
+      DB_USER: fitness
+      DB_PASS: fitness_pass
+      DB_NAME: workout_db
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  ai-assistant:
+    build: ./services/ai-assistant
+    environment:
+      REDIS_URL: redis://redis:6379
+      YANDEX_GPT_API_KEY: "${YANDEX_GPT_API_KEY:-}"
+      YANDEX_GPT_FOLDER_ID: "${YANDEX_GPT_FOLDER_ID:-}"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  notification-service:
+    build: ./services/notification-service
+    environment:
+      RABBITMQ_URL: amqp://fitness:fitness_pass@rabbitmq:5672
+      SMTP_HOST: "${SMTP_HOST:-}"
+      SMTP_PORT: "${SMTP_PORT:-587}"
+      SMTP_USER: "${SMTP_USER:-}"
+      SMTP_PASS: "${SMTP_PASS:-}"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      - api-gateway
+
+volumes:
+  postgres_data:

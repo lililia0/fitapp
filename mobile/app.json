@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "FitNutrition",
+    "slug": "fitness-nutrition-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#1890ff"
+    },
+    "assetBundlePatterns": ["**/*"],
+    "ios": {
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "com.fitnutrition.app",
+      "minSdkVersion": 26,
+      "targetSdkVersion": 35
+    }
+  }
+}
